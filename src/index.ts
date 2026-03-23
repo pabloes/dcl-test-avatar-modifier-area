@@ -124,9 +124,84 @@ function animationSystem(dt: number) {
   }
 }
 
+function createParentChildCorridor(x: number, label: string, modifier: number, color: Color4) {
+  const centerZ = 8
+  const centerY = BOX_SIZE.y / 2
+  const depth = CORRIDOR_LENGTH
+
+  // Parent entity at the start of the corridor
+  const parent = engine.addEntity()
+  Transform.create(parent, {
+    position: Vector3.create(x, centerY, 0 + depth / 2)
+  })
+  MeshRenderer.setBox(parent)
+  Material.setPbrMaterial(parent, {
+    albedoColor: Color4.create(1, 1, 1, 0.2),
+    transparencyMode: 2
+  })
+
+  // Child with modifier area, offset +6 in z from parent
+  const child = engine.addEntity()
+  Transform.create(child, {
+    position: Vector3.create(0, 0, 6),
+    scale: Vector3.create(BOX_SIZE.x, BOX_SIZE.y, BOX_SIZE.z),
+    parent: parent
+  })
+  MeshRenderer.setBox(child)
+  Material.setPbrMaterial(child, {
+    albedoColor: color,
+    transparencyMode: 2
+  })
+  AvatarModifierArea.create(child, {
+    area: Vector3.create(BOX_SIZE.x, BOX_SIZE.y, BOX_SIZE.z),
+    modifiers: [modifier],
+    excludeIds: []
+  })
+
+  // Sign background
+  const signBg = engine.addEntity()
+  Transform.create(signBg, {
+    position: Vector3.create(x, 2.5, centerZ + depth / 2 - 0.9),
+    scale: Vector3.create(4, 2, 1)
+  })
+  MeshRenderer.setPlane(signBg)
+  Material.setPbrMaterial(signBg, {
+    albedoColor: Color4.Black(),
+  })
+
+  // Sign text
+  const sign = engine.addEntity()
+  Transform.create(sign, {
+    position: Vector3.create(x, 2.5, centerZ + depth / 2 - 0.99)
+  })
+  TextShape.create(sign, {
+    text: `<b>${label}</b>`,
+    fontSize: 3,
+    textColor: Color4.White(),
+  })
+
+  // Floor indicator
+  const floor = engine.addEntity()
+  Transform.create(floor, {
+    position: Vector3.create(x, 0.01, centerZ),
+    scale: Vector3.create(4, depth, 1),
+    rotation: Quaternion.fromEulerDegrees(90, 0, 0)
+  })
+  MeshRenderer.setPlane(floor)
+  Material.setPbrMaterial(floor, {
+    albedoColor: Color4.create(color.r, color.g, color.b, 0.15),
+    transparencyMode: 2
+  })
+}
+
 export function main() {
   for (const config of corridors) {
     createCorridor(config)
   }
+
+  // Parent-child corridors
+  createParentChildCorridor(35, 'HIDE AVATARS\n(child of parent)', AMT_HIDE_AVATARS, Color4.create(0.8, 0, 0.5, 0.3))
+  createParentChildCorridor(40, 'DISABLE PASSPORTS\n(child of parent)', AMT_DISABLE_PASSPORTS, Color4.create(0, 0.5, 0.8, 0.3))
+
   engine.addSystem(animationSystem)
 }
