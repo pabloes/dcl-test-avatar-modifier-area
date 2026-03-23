@@ -1,0 +1,132 @@
+import {
+  engine,
+  Transform,
+  MeshRenderer,
+  Material,
+  TextShape,
+  AvatarModifierArea,
+  Entity,
+  Billboard,
+  BillboardMode
+} from '@dcl/sdk/ecs'
+import { Color4, Vector3, Quaternion } from '@dcl/sdk/math'
+
+const AMT_HIDE_AVATARS = 0
+const AMT_DISABLE_PASSPORTS = 1
+
+const CORRIDOR_LENGTH = 10
+const BOX_SIZE = { x: 4, y: 1, z: 4 }
+
+interface CorridorConfig {
+  x: number
+  label: string
+  modifier: number
+  behavior: 'static' | 'moving' | 'scaling'
+  color: Color4
+}
+
+const corridors: CorridorConfig[] = [
+  { x: 3, label: 'HIDE AVATARS\n(static)', modifier: AMT_HIDE_AVATARS, behavior: 'static', color: Color4.create(1, 0, 0, 0.3) },
+  { x: 8, label: 'DISABLE PASSPORTS\n(static)', modifier: AMT_DISABLE_PASSPORTS, behavior: 'static', color: Color4.create(0, 0, 1, 0.3) },
+  { x: 13, label: 'HIDE AVATARS\n(moving)', modifier: AMT_HIDE_AVATARS, behavior: 'moving', color: Color4.create(1, 0.5, 0, 0.3) },
+  { x: 19, label: 'DISABLE PASSPORTS\n(moving)', modifier: AMT_DISABLE_PASSPORTS, behavior: 'moving', color: Color4.create(0, 0.5, 1, 0.3) },
+  { x: 24, label: 'HIDE AVATARS\n(scale anim)', modifier: AMT_HIDE_AVATARS, behavior: 'scaling', color: Color4.create(1, 1, 0, 0.3) },
+  { x: 29, label: 'DISABLE PASSPORTS\n(scale anim)', modifier: AMT_DISABLE_PASSPORTS, behavior: 'scaling', color: Color4.create(0, 1, 1, 0.3) },
+]
+
+const movingEntities: { entity: Entity; baseZ: number }[] = []
+const scalingEntities: Entity[] = []
+
+function createCorridor(config: CorridorConfig) {
+  const centerZ = 8
+  const centerY = BOX_SIZE.y / 2
+
+  // Modifier area entity with visible box
+  const modifierEntity = engine.addEntity()
+  Transform.create(modifierEntity, {
+    position: Vector3.create(config.x, centerY, centerZ),
+    scale: Vector3.create(BOX_SIZE.x, BOX_SIZE.y, BOX_SIZE.z)
+  })
+  MeshRenderer.setBox(modifierEntity)
+  Material.setPbrMaterial(modifierEntity, {
+    albedoColor: config.color,
+    transparencyMode: 2
+  })
+  AvatarModifierArea.create(modifierEntity, {
+    area: Vector3.create(BOX_SIZE.x, BOX_SIZE.y, BOX_SIZE.z),
+    modifiers: [config.modifier],
+    excludeIds: []
+  })
+
+  // Sign at the back of the corridor
+  // Sign background
+  const signBg = engine.addEntity()
+  Transform.create(signBg, {
+    position: Vector3.create(config.x, 2.5, centerZ + CORRIDOR_LENGTH / 2 - 0.9),
+    scale: Vector3.create(4, 2, 1)
+  })
+  MeshRenderer.setPlane(signBg)
+  Material.setPbrMaterial(signBg, {
+    albedoColor: Color4.Black(),
+
+  })
+  // Billboard.create(signBg, { billboardMode: BillboardMode.BM_Y })
+
+  // Sign text
+  const sign = engine.addEntity()
+  Transform.create(sign, {
+    position: Vector3.create(config.x, 2.5, centerZ + CORRIDOR_LENGTH / 2 - 0.99)
+  })
+  TextShape.create(sign, {
+    text:`<b>${ config.label}</b>`,
+    fontSize: 3,
+    textColor: Color4.White(),
+  })
+  // Billboard.create(sign, { billboardMode: BillboardMode.BM_Y })
+
+  // Floor indicator
+  const floor = engine.addEntity()
+  Transform.create(floor, {
+    position: Vector3.create(config.x, 0.01, centerZ),
+    scale: Vector3.create(4, CORRIDOR_LENGTH, 1),
+    rotation: Quaternion.fromEulerDegrees(90, 0, 0)
+  })
+  MeshRenderer.setPlane(floor)
+  Material.setPbrMaterial(floor, {
+    albedoColor: Color4.create(config.color.r, config.color.g, config.color.b, 0.15),
+    transparencyMode: 2
+  })
+
+  if (config.behavior === 'moving') {
+    movingEntities.push({ entity: modifierEntity, baseZ: centerZ })
+  } else if (config.behavior === 'scaling') {
+    scalingEntities.push(modifierEntity)
+  }
+}
+
+let elapsed = 0
+
+function animationSystem(dt: number) {
+  elapsed += dt
+
+  // Moving entities: oscillate along Z
+  for (const { entity, baseZ } of movingEntities) {
+    const transform = Transform.getMutable(entity)
+    transform.position.z = baseZ + Math.sin(elapsed * 0.8) * 3
+  }
+
+  // Scaling entities: oscillate scale
+  for (const entity of scalingEntities) {
+    const transform = Transform.getMutable(entity)
+    const t = (Math.sin(elapsed * 1.2) + 1) / 2 // 0 to 1
+    const scaleXZ = 0.5 + t * (BOX_SIZE.x - 0.5) // 0.5 to 4
+    transform.scale = Vector3.create(scaleXZ, BOX_SIZE.y, scaleXZ)
+  }
+}
+
+export function main() {
+  for (const config of corridors) {
+    createCorridor(config)
+  }
+  engine.addSystem(animationSystem)
+}
