@@ -21,7 +21,7 @@ interface CorridorConfig {
   x: number
   label: string
   modifier: number
-  behavior: 'static' | 'moving' | 'scaling'
+  behavior: 'static' | 'moving' | 'scaling' | 'scale-area-anim'
   color: Color4
 }
 
@@ -32,10 +32,13 @@ const corridors: CorridorConfig[] = [
   { x: 19, label: 'DISABLE PASSPORTS\n(moving)', modifier: AMT_DISABLE_PASSPORTS, behavior: 'moving', color: Color4.create(0, 0.5, 1, 0.3) },
   { x: 24, label: 'HIDE AVATARS\n(scale anim)', modifier: AMT_HIDE_AVATARS, behavior: 'scaling', color: Color4.create(1, 1, 0, 0.3) },
   { x: 29, label: 'DISABLE PASSPORTS\n(scale anim)', modifier: AMT_DISABLE_PASSPORTS, behavior: 'scaling', color: Color4.create(0, 1, 1, 0.3) },
+  { x: 35, label: 'HIDE AVATARS\n(scale+area anim)', modifier: AMT_HIDE_AVATARS, behavior: 'scale-area-anim', color: Color4.create(0.5, 1, 0, 0.3) },
+  { x: 40, label: 'DISABLE PASSPORTS\n(scale+area anim)', modifier: AMT_DISABLE_PASSPORTS, behavior: 'scale-area-anim', color: Color4.create(0.5, 0, 1, 0.3) },
 ]
 
 const movingEntities: { entity: Entity; baseZ: number }[] = []
 const scalingEntities: Entity[] = []
+const scaleAreaAnimEntities: Entity[] = []
 
 function createCorridor(config: CorridorConfig) {
   const centerZ = 8
@@ -101,6 +104,8 @@ function createCorridor(config: CorridorConfig) {
     movingEntities.push({ entity: modifierEntity, baseZ: centerZ })
   } else if (config.behavior === 'scaling') {
     scalingEntities.push(modifierEntity)
+  } else if (config.behavior === 'scale-area-anim') {
+    scaleAreaAnimEntities.push(modifierEntity)
   }
 }
 
@@ -121,6 +126,16 @@ function animationSystem(dt: number) {
     const t = (Math.sin(elapsed * 1.2) + 1) / 2 // 0 to 1
     const scaleXZ = 0.5 + t * (BOX_SIZE.x - 0.5) // 0.5 to 4
     transform.scale = Vector3.create(scaleXZ, BOX_SIZE.y, scaleXZ)
+  }
+
+  // Scale+area-anim entities: oscillate both transform.scale and AvatarModifierArea.area
+  for (const entity of scaleAreaAnimEntities) {
+    const t = (Math.sin(elapsed * 1.2) + 1) / 2 // 0 to 1
+    const size = 0.5 + t * (BOX_SIZE.x - 0.5) // 0.5 to 4
+    const transform = Transform.getMutable(entity)
+    transform.scale = Vector3.create(size, BOX_SIZE.y, size)
+    const modifier = AvatarModifierArea.getMutable(entity)
+    modifier.area = Vector3.create(size, BOX_SIZE.y, size)
   }
 }
 
@@ -200,8 +215,8 @@ export function main() {
   }
 
   // Parent-child corridors
-  createParentChildCorridor(35, 'HIDE AVATARS\n(child of parent)', AMT_HIDE_AVATARS, Color4.create(0.8, 0, 0.5, 0.3))
-  createParentChildCorridor(40, 'DISABLE PASSPORTS\n(child of parent)', AMT_DISABLE_PASSPORTS, Color4.create(0, 0.5, 0.8, 0.3))
+  createParentChildCorridor(46, 'HIDE AVATARS\n(child of parent)', AMT_HIDE_AVATARS, Color4.create(0.8, 0, 0.5, 0.3))
+  createParentChildCorridor(51, 'DISABLE PASSPORTS\n(child of parent)', AMT_DISABLE_PASSPORTS, Color4.create(0, 0.5, 0.8, 0.3))
 
   engine.addSystem(animationSystem)
 }
